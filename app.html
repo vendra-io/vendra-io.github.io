@@ -1264,7 +1264,9 @@ fbq('init','808972165944885');fbq('track','PageView');
     const impVal = impuestos > 0 ? moneyNeg(impuestos) : money(0);
     const impD = ri
       ? (iibb > 0 ? 'IVA de tus ventas + IIBB · ' + Math.round(pf(impuestos)) + '% de tus ventas' : 'IVA de tus ventas · ' + Math.round(pf(ivaDebito)) + '% de tus ventas')
-      : (iibb > 0 ? 'IIBB · ' + pf(iibb).toFixed(1) + '% de tus ventas' : 'no discriminás IVA');
+      : ((data.percepNoRecup || 0) > 0
+          ? (iibb > 0 ? 'IIBB + percepciones que no recuperás' : 'percepciones que no recuperás')
+          : (iibb > 0 ? 'IIBB · ' + pf(iibb).toFixed(1) + '% de tus ventas' : 'no discriminás IVA'));
     const ivaSaldo = ri ? (ivaTecnico - percepIVA) : 0;
     // La venta neta se DERIVA de facturacion - ivaDebito (no de data.ventasNet), para que la fila
     // "Venta" de la tabla sume exactamente las Ventas de la tarjeta. Con el ventasNet redondeado
@@ -1357,18 +1359,25 @@ fbq('init','808972165944885');fbq('track','PageView');
             + '</div></details>'
             : '')
       : '<h4>Impuestos</h4>'
-        + '<p>Como monotributista <b>no discriminás IVA</b>: no se te descuenta IVA de tu ganancia, pero tampoco recuperás el que te cobran — lo absorbés. Por eso tus costos los ves con IVA incluido: eso es lo que de verdad te sale.</p>'
-        + (iibb > 0
+        + '<p>' + (data.fiscal === 'cf' ? 'Como no estás inscripto en IVA' : 'Como monotributista') + ' <b>no discriminás IVA</b>: no se te descuenta IVA de tu ganancia, pero tampoco recuperás el que te cobran — lo absorbés. Por eso tus costos los ves con IVA incluido: eso es lo que de verdad te sale.</p>'
+        // Percepciones que NO recupera (9-dic-2026): ya vienen restadas desde el motor, dentro de
+        // impuestos. Salen de la factura de ML, del dia en que se las cobran; nunca un estimado.
+        + ((iibb > 0 || (data.percepNoRecup || 0) > 0)
             ? '<p>De los <b>' + money(facturacion) + '</b> que cobraste, esto no te queda:</p>'
               + '<div style="background:var(--surface-2);border:1px solid var(--line);border-radius:11px;padding:13px 14px;margin-bottom:12px">'
-              + impFila('IIBB', alicFmt(iibbAlic) + '% de tus ventas', iibb, '#8e8d9f')
+              + (iibb > 0 ? impFila('IIBB', alicFmt(iibbAlic) + '% de tus ventas', iibb, '#8e8d9f') : '')
+              + ((data.percepNoRecupIVA || 0) > 0 ? impFila('Percepción de IVA', 'te la cobra Mercado Libre y no la recuperás', data.percepNoRecupIVA, '#b45309') : '')
+              + ((data.percepNoRecupIIBB || 0) > 0 ? impFila('Percepciones y retenciones de IIBB', 'no las descontás en ninguna declaración', data.percepNoRecupIIBB, '#a16207') : '')
               + '</div>'
               + '<p>Te quedan <b>' + money(facturacion - impuestos) + '</b>, y de ahí salen tus costos.</p>'
-              + '<p style="font-size:12px;color:var(--text-3);margin:0 0 12px">Es la alícuota que cargaste en Mi cuenta → Situación fiscal, y es lo único que se te resta acá.</p>'
-            : '<p><b>IIBB:</b> si tributás por régimen general, cargá tu alícuota en Mi cuenta → Situación fiscal para que se descuente. Si estás en el régimen simplificado de tu provincia, dejala vacía: ahí pagás un monto fijo mensual, no un porcentaje.</p>')
-        + ((percepciones > 0 || retencionIIBB > 0)
-            ? '<p style="font-size:12px;color:var(--amber);margin:0">Las retenciones y percepciones que te hacen (' + money(percepciones + retencionIIBB) + ') las absorbés: no las recuperás como un Responsable Inscripto.</p>'
-            : '');
+              + (iibb > 0 ? '<p style="font-size:12px;color:var(--text-3);margin:0 0 12px">El IIBB sale de la alícuota que cargaste en Mi cuenta → Situación fiscal.</p>' : '')
+            : '')
+        + (iibb > 0 ? '' : '<p><b>IIBB:</b> si tributás por régimen general, cargá tu alícuota en Mi cuenta → Situación fiscal para que se descuente. Ahí las percepciones y retenciones de IIBB dejan de restarse, porque las descontás en tu declaración. Si estás en el régimen simplificado de tu provincia, dejala vacía: ahí pagás un monto fijo mensual, no un porcentaje.</p>')
+        + ((data.percepNoRecup || 0) > 0
+            ? '<p style="font-size:12px;color:var(--text-3);margin:0">Las percepciones salen de la factura de Mercado Libre, del día en que te las cobran, y ya están restadas de tu ganancia.' + (percepAprox ? ' Las del período en curso se suman cuando Mercado Libre emite la factura.' : '') + '</p>'
+            : ((percepciones > 0 || retencionIIBB > 0)
+                ? '<p style="font-size:12px;color:var(--amber);margin:0">Las retenciones y percepciones de IIBB que te hacen (' + money(percepciones + retencionIIBB) + ') las descontás en tu declaración de IIBB: por eso no se restan de tu ganancia.</p>'
+                : ''));
     const sp = k => (data.series || []).map(p => p[k] || 0);
     // adsRevenue ya viene en la misma base que publicidad (neto sin IVA si sos RI).
     // ROAS/ACOS/TACOS son ratios contra ventasNet: van en NETO, en la misma base que ella. El KPI de
