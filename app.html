@@ -67,6 +67,19 @@ fbq('init','808972165944885');fbq('track','PageView');
 <link rel="stylesheet" href="exact-app/settings.css?v=literal1">
 <link rel="stylesheet" href="exact-app/integration.css?v=literal1">
 <link rel="stylesheet" href="exact-app/finish.css?v=20261121-1">
+<style>
+/* Devoluciones: talle y color de lo que volvio (10-dic-2026) */
+.sr-flecha{display:inline-block;width:14px;color:var(--text-3);transition:transform .15s;font-weight:700}
+.sr-fila[open]>summary .sr-flecha{transform:rotate(90deg)}
+.sr-ops{padding:4px 16px 12px 30px;background:var(--surface-2);font-size:12px}
+.sr-talles{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 10px}
+.sr-talle{border:1px solid var(--line);border-radius:999px;padding:2px 10px;color:var(--text-2);background:var(--surface,transparent);font-variant-numeric:tabular-nums}
+.sr-talle b{color:var(--text)}
+.sr-op{display:grid;grid-template-columns:1fr 70px 110px;gap:10px;padding:5px 0;border-top:1px dashed var(--line);color:var(--text-2)}
+.sr-op .n{text-align:right;font-variant-numeric:tabular-nums}
+.sr-op.gris{color:var(--text-3);font-style:italic}
+.dv-lin{display:block}.dv-lin+.dv-lin{margin-top:5px}
+</style>
 <script src="exact-app/theme.js?v=literal1"></script>
 <script src="exact-app/ml-brand.js?v=literal1" defer></script>
 <link rel="stylesheet" href="visual/corte/corte.css?v=20261124-1">
@@ -1303,8 +1316,20 @@ fbq('init','808972165944885');fbq('track','PageView');
       + '<span><b style="color:' + (color || 'var(--text)') + '">' + l + '</b>'
       + (sub ? '<br><span style="font-size:11px;color:var(--text-3)">' + sub + '</span>' : '') + '</span>'
       + '<b style="font-size:15px;color:' + (color || 'var(--text)') + ';white-space:nowrap;font-variant-numeric:tabular-nums">' + money(v) + '</b></div>';
+    // Que tipo de vendedor es segun su factura de Mercado Libre (10-dic-2026). Lo arma ml-ganancias
+    // (fiscalDiag): la condicion impresa en el PDF + la tasa medida de la percepcion RG 5319.
+    const fd = data.fiscalDiag || null;
+    const NOMBRE_FISCAL = { ri: 'Responsable Inscripto', mono: 'Monotributista', cf: 'no inscripto en IVA' };
+    const pctFd = v => String(v).replace('.', ',');
+    const pFd = (t, c) => '<p style="font-size:12.5px;line-height:1.55;margin:0 0 10px' + (c ? ';color:' + c : '') + '">' + t + '</p>';
+    const fiscalNota = !fd ? '' : (
+      (fd.coincide === false ? pFd('<b>Ojo:</b> en Mi cuenta → Situación fiscal figurás como <b>' + (NOMBRE_FISCAL[fd.configurado] || fd.configurado) + '</b>, pero tu última factura de Mercado Libre dice <b>' + escH(fd.condicion) + '</b>. El panel calcula con lo que cargaste: si cambió tu situación, actualizala ahí.', 'var(--amber)') : '')
+      + (fd.tipo === 'no_inscripto' && fd.percepcion5319 > 0 ? pFd('Tu factura de Mercado Libre dice <b>' + escH(fd.condicion) + '</b>. Por eso te cobra la <b>percepción especial de IVA (RG 5319)</b>: en tu último período cerrado fueron <b>' + money(fd.percepcion5319) + '</b>, el <b>' + pctFd(fd.tasa5319) + '%</b> de lo que vendiste en esas fechas (' + money(fd.ventasPeriodo) + '). Es la tasa del 8% que se aplica a quien vende seguido sin estar inscripto. Como no estás inscripto en IVA, no la podés descontar en ninguna declaración: <b>la perdés</b>, y por eso se resta de tu ganancia.') : '')
+      + (fd.tipo === 'mono_excluido' && fd.percepcion5319 > 0 ? pFd('Tu factura de Mercado Libre dice <b>' + escH(fd.condicion) + '</b>, pero te cobra la <b>percepción especial de IVA (RG 5319)</b> al <b>' + pctFd(fd.tasa5319) + '%</b> de tus ventas (' + money(fd.percepcion5319) + ' en tu último período cerrado). El 7% es la tasa para el monotributista que ARCA considera fuera de los parámetros de su categoría. El monotributo no tiene dónde descontarla: <b>la perdés</b>, y por eso se resta de tu ganancia. Conviene revisarlo con tu contador.') : '')
+      + (fd.tipo === 'ri_incumplimiento' ? pFd('Mercado Libre te cobra la percepción especial de IVA (RG 5319) al <b>' + pctFd(fd.tasa5319) + '%</b> de tus ventas. Al Responsable Inscripto al día le corresponde el 1%; del 3% al 7% es la tasa para quien tiene algo pendiente ante ARCA (por ejemplo una declaración sin presentar). Es crédito tuyo igual, pero inmoviliza plata: revisalo con tu contador.', 'var(--amber)') : '')
+    );
     INFO.impuestos = ri
-      ? '<h4>Impuestos</h4>'
+      ? '<h4>Impuestos</h4>' + fiscalNota
         + '<p>De los <b>' + money(facturacion) + '</b> que cobraste, esto no te queda:</p>'
         + '<div style="background:var(--surface-2);border:1px solid var(--line);border-radius:11px;padding:13px 14px;margin-bottom:12px;display:flex;flex-direction:column;gap:10px">'
           + impFila('IVA de tus ventas', 'lo cobraste vos, pero es de ARCA', ivaDebito, 'var(--amber)')
@@ -1360,6 +1385,7 @@ fbq('init','808972165944885');fbq('track','PageView');
             : '')
       : '<h4>Impuestos</h4>'
         + '<p>' + (data.fiscal === 'cf' ? 'Como no estás inscripto en IVA' : 'Como monotributista') + ' <b>no discriminás IVA</b>: no se te descuenta IVA de tu ganancia, pero tampoco recuperás el que te cobran — lo absorbés. Por eso tus costos los ves con IVA incluido: eso es lo que de verdad te sale.</p>'
+        + fiscalNota
         // Percepciones que NO recupera (9-dic-2026): ya vienen restadas desde el motor, dentro de
         // impuestos. Salen de la factura de ML, del dia en que se las cobran; nunca un estimado.
         + ((iibb > 0 || (data.percepNoRecup || 0) > 0)
@@ -1374,7 +1400,7 @@ fbq('init','808972165944885');fbq('track','PageView');
             : '')
         + (iibb > 0 ? '' : '<p><b>IIBB:</b> si tributás por régimen general, cargá tu alícuota en Mi cuenta → Situación fiscal para que se descuente. Ahí las percepciones y retenciones de IIBB dejan de restarse, porque las descontás en tu declaración. Si estás en el régimen simplificado de tu provincia, dejala vacía: ahí pagás un monto fijo mensual, no un porcentaje.</p>')
         + ((data.percepNoRecup || 0) > 0
-            ? '<p style="font-size:12px;color:var(--text-3);margin:0">Las percepciones salen de la factura de Mercado Libre, del día en que te las cobran, y ya están restadas de tu ganancia.' + (percepAprox ? ' Las del período en curso se suman cuando Mercado Libre emite la factura.' : '') + '</p>'
+            ? '<p style="font-size:12px;color:var(--text-3);margin:0">Las percepciones salen de la factura de Mercado Libre y ya están restadas de tu ganancia. Mercado Libre las cobra todas juntas al cerrar cada período de facturación; acá se reparten entre los días de ese período según lo que vendiste cada día, porque son un porcentaje de cada venta.' + (percepAprox ? ' Las de los días que todavía no se facturaron se restan cuando Mercado Libre emite la factura.' : '') + '</p>'
             : ((percepciones > 0 || retencionIIBB > 0)
                 ? '<p style="font-size:12px;color:var(--amber);margin:0">Las retenciones y percepciones de IIBB que te hacen (' + money(percepciones + retencionIIBB) + ') las descontás en tu declaración de IIBB: por eso no se restan de tu ganancia.</p>'
                 : ''));
@@ -1601,7 +1627,9 @@ fbq('init','808972165944885');fbq('track','PageView');
     // entran las de cobros de Mercado Libre: lo que te retienen en Tienda Nube o en una
     // transferencia es credito tuyo igual, pero no sale de este panel. Se dice, no se esconde.
     const retencionOtros = data.retencionOtros || 0;
-    const iibbBox = (creditoIIBB > 0) ? '<div style="padding:12px 14px;background:rgba(167,139,250,.10);border:1px solid rgba(167,139,250,.28);border-radius:12px">'
+    // Si no las descontás en ninguna declaración (no inscripto, o sin alícuota de IIBB cargada), ya
+    // están restadas de la ganancia: mostrarlas como "a tu favor" se contradecía.
+    const iibbBox = (creditoIIBB > 0 && !data.absorbeIIBB) ? '<div style="padding:12px 14px;background:rgba(167,139,250,.10);border:1px solid rgba(167,139,250,.28);border-radius:12px">'
       + '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><span style="font-size:12.5px;color:var(--text-2);line-height:1.35">↩ <b>Crédito fiscal de IIBB — a tu favor</b><br><span style="color:var(--text-3);font-size:11.5px">' + (retencionIIBB > 0 ? 'Retenciones ' + money(retencionIIBB) + (percepIIBB > 0 ? ' + percepciones ' + money(percepIIBB) : '') + '. ' : '') + 'Pago a cuenta de Ingresos Brutos: no resta a tu ganancia, se computa en tu declaración.</span></span><span style="font-weight:800;color:#8e8d9f;font-size:16px;white-space:nowrap;font-variant-numeric:tabular-nums">' + money(creditoIIBB) + '</span></div>'
       + (retencionOtros > 0
           ? '<div style="margin-top:9px;padding-top:9px;border-top:1px solid rgba(167,139,250,.22);font-size:11.5px;color:var(--text-3);line-height:1.5">Además te retuvieron <b style="color:var(--text-2)">' + money(retencionOtros) + '</b> de IIBB en cobros que <b>no son de Mercado Libre</b> (Tienda Nube, transferencias). También es crédito tuyo y va en la misma declaración, pero no entra en este panel porque no sale de estas ventas.</div>'
@@ -1730,29 +1758,47 @@ fbq('init','808972165944885');fbq('track','PageView');
 
     // El motor manda familias con sus productos adentro. Se aplana: una fila por producto, con la
     // familia como etiqueta, para que el nombre se lea sin abrir nada.
-    const aplanar = (top) => {
+    const aplanar = (top, porUnidad) => {
       const out = [];
       for (const f of (top || [])) for (const v of (f.variantes || [])) out.push(Object.assign({ familia: f.familia }, v));
-      return out.sort((a, b) => (b.cantidad - a.cantidad) || (b.monto - a.monto));
+      const n = (p) => (porUnidad && p.unidades != null) ? p.unidades : p.cantidad;
+      return out.sort((a, b) => (n(b) - n(a)) || (b.monto - a.monto));
+    };
+    // Lo que volvio de un producto, por talle y color (Devoluciones). Arriba los talles en
+    // chips para leerlo de un vistazo; abajo cada combinacion con sus unidades y su plata.
+    const sOpciones = (p) => {
+      const ops = (p.opciones || []).filter((o) => o && o.etiqueta), tal = p.porTalle || [];
+      const uOps = ops.reduce((a, o) => a + (o.unidades || 0), 0), mOps = ops.reduce((a, o) => a + (o.monto || 0), 0);
+      const uSin = (p.unidades || 0) - uOps, mSin = Math.round(((p.monto || 0) - mOps) * 100) / 100;
+      return '<div class="sr-ops">'
+        + (tal.length > 1 ? '<div class="sr-talles">' + tal.map((t) => '<span class="sr-talle">Talle <b>' + cEsc(t.talle) + '</b> · ' + nf(t.unidades) + ' u.</span>').join('') + '</div>' : '')
+        + ops.map((o) => '<div class="sr-op"><span>' + cEsc(o.etiqueta) + '</span><span class="n">' + nf(o.unidades) + ' u.</span><span class="n">' + money(o.monto) + '</span></div>').join('')
+        + (uSin > 0 ? '<div class="sr-op gris"><span>sin talle ni color en la publicación</span><span class="n">' + nf(uSin) + ' u.</span><span class="n">' + money(mSin) + '</span></div>' : '')
+        + '</div>';
     };
 
     // Ranking de productos, igual en Devoluciones y en Cancelaciones.
-    const sProductos = (top, verbo, conCosto) => {
-      const ps = aplanar(top);
+    const sProductos = (top, verbo, conCosto, porUnidad) => {
+      const ps = aplanar(top, porUnidad);
       if (!ps.length) return '';
       return '<div class="sec-rank">'
         + '<div class="sr-cab"><span>Producto</span><span>' + verbo + '</span><span>Monto</span></div>'
         + ps.map((p) => {
           const tits = (p.titulos && p.titulos.length > 1) ? p.titulos : [];
-          return '<details class="sr-fila"' + (tits.length ? '' : ' data-fijo="1"') + '>'
+          const ops = (p.opciones || []).filter((o) => o && o.etiqueta), tal = p.porTalle || [];
+          const abre = ops.length > 0 || tits.length > 0;
+          const sub = ops.length
+            ? (tal.length ? tal.length + (tal.length === 1 ? ' talle' : ' talles') : ops.length + (ops.length === 1 ? ' variante' : ' variantes'))
+            : (tits.length ? tits.length + ' presentaciones' : '');
+          return '<details class="sr-fila"' + (abre ? '' : ' data-fijo="1"') + '>'
             + '<summary>'
-              + '<span class="sr-nom">' + cEsc(p.titulo || '(sin dato)')
-                + '<span class="sr-fam">' + cEsc(p.familia || '') + (tits.length ? ' · ' + tits.length + ' presentaciones' : '') + '</span></span>'
-              + '<span class="sr-cant">' + nf(p.cantidad) + '</span>'
+              + '<span class="sr-nom">' + (abre ? '<span class="sr-flecha">›</span>' : '') + cEsc(p.titulo || '(sin dato)')
+                + '<span class="sr-fam">' + cEsc(p.familia || '') + (sub ? ' · ' + sub : '') + '</span></span>'
+              + '<span class="sr-cant">' + nf((porUnidad && p.unidades != null) ? p.unidades : p.cantidad) + '</span>'
               + '<span class="sr-monto">' + money(p.monto)
                 + (conCosto && p.costo > 0 ? '<span class="sr-costo">' + moneyNeg(p.costo) + '</span>' : '') + '</span>'
             + '</summary>'
-            + (tits.length ? '<div class="sr-tits">' + tits.map((t) => '<span>' + cEsc(t) + '</span>').join('') + '</div>' : '')
+            + (ops.length ? sOpciones(p) : (tits.length ? '<div class="sr-tits">' + tits.map((t) => '<span>' + cEsc(t) + '</span>').join('') + '</div>' : ''))
             + '</details>';
         }).join('')
         + '</div>';
@@ -1852,17 +1898,25 @@ fbq('init','808972165944885');fbq('track','PageView');
             ? sNota('Acá una devolución cuenta en el mes de <b>la venta que volvió</b>, igual que todo el panel. Mercado Libre las ordena por el día en que <b>se concretó</b>: con ese criterio, en ' + mesLimpio + ' se concretaron <b>' + nf(dv.concretadasCant) + '</b>' + (dv.concretadasMonto ? ' (' + money(dv.concretadasMonto) + ')' : '') + '. Son las mismas, vistas desde otra fecha.')
             : '');
       const mot = sMotivos(dv, 'se resolvieron sin reclamo');
-      const prods = sProductos(dv.top, 'Devoluciones', true);
+      // Con ml-ganancias que ya manda las lineas (talle), el ranking va en UNIDADES: un carrito con
+      // un jogging y una remera suma uno a cada uno. Con datos viejos, como antes (devoluciones).
+      const dvPorU = (dv.top || []).some((f) => f && f.unidades != null);
+      const dvConTalle = (dv.top || []).some((f) => (f.variantes || []).some((v) => (v.opciones || []).length));
+      const prods = sProductos(dv.top, dvPorU ? 'Unidades' : 'Devoluciones', true, dvPorU);
+      const btnXls = '<div style="display:flex;justify-content:flex-end;margin:-2px 0 10px"><button type="button" class="btn btn-ghost sm" onclick="exportDevoluciones(&#39;xlsx&#39;)">Descargar en Excel</button></div>';
       devHTML = sCard('Devoluciones', delPeriodo + (dv.pctDeVentas ? ' · ' + dv.pctDeVentas + '% de tus ventas' : ''), cuerpo, 'devoluciones')
         + (mot ? sCard('Por qué te las devolvieron', 'el motivo que eligió el comprador', mot + sResoluciones(dv)) : '')
-        + (prods ? sCard('Qué te devuelven', 'una fila por producto · tocá las que junten varias presentaciones', prods) : '')
+        + (prods ? sCard('Qué te devuelven', dvConTalle ? 'una fila por producto · tocá cualquiera para ver qué talle y color volvió' : 'una fila por producto · tocá las que junten varias presentaciones', btnXls + prods) : '')
         + (dv.detalle && dv.detalle.length
             ? sCard('Una por una', nf(dv.detalle.length) + ' devoluciones · con su número de orden',
                 sNota('Cada fila es una devolución real, con el <b>número de orden de Mercado Libre</b>. Buscá cualquiera en tu cuenta y vas a encontrarla.')
                 + sAuditable(dv.detalle, [
                     { t: 'Venta', v: (x) => fD(x.dia) },
                     { t: 'Volvió', v: (x) => fD(x.diaVuelta) + '<span class="td-sub">' + lapso(x.dia, x.diaVuelta) + '</span>' },
-                    { t: 'Producto', v: (x) => cEsc(x.titulo || '(sin dato)') + (x.unidades > 1 ? ' <span class="mas">×' + x.unidades + '</span>' : '') },
+                    { t: 'Producto', v: (x) => (x.lineas && x.lineas.length)
+                        ? x.lineas.map((l) => '<span class="dv-lin">' + cEsc(l.titulo || x.titulo || '(sin dato)') + (l.unidades > 1 ? ' <span class="mas">×' + l.unidades + '</span>' : '')
+                            + (l.variante ? '<span class="td-sub">' + cEsc(l.variante) + '</span>' : '') + '</span>').join('')
+                        : cEsc(x.titulo || '(sin dato)') + (x.unidades > 1 ? ' <span class="mas">×' + x.unidades + '</span>' : '') },
                     { t: 'Motivo', v: (x) => x.motivo ? cEsc(x.motivo) : '<span class="td-gris">sin reclamo</span>' },
                     { t: 'Orden', v: (x) => '<code>' + (x.ordenes || []).map(cEsc).join('<br>') + '</code>' },
                     { t: 'Te costó', n: 1, v: (x) => x.aCargo ? '<span style="color:var(--coral)">' + money(x.costo) + '</span>' : '<span class="td-gris">—</span>' },
@@ -3027,8 +3081,26 @@ fbq('init','808972165944885');fbq('track','PageView');
   function devAoa(){
     const dv = (ultimaData && ultimaData.devoluciones) || {}, det = dv.detalle || [], R = x => VendraReports.amount(x);
     const fDia = s => s ? (s.slice(8, 10) + '/' + s.slice(5, 7) + '/' + s.slice(0, 4)) : '';
-    const head = ['Fecha venta', 'Fecha devolución', 'Producto', 'Unidades', 'Motivo', 'Orden(es)', '¿A tu cargo?', 'Te costó', 'Volvió'];
-    const rows = det.map(x => [fDia(x.dia), fDia(x.diaVuelta), x.titulo || '(sin dato)', x.unidades || 1, x.motivo || 'sin reclamo', (x.ordenes || []).join(' '), x.aCargo ? 'Sí' : 'No', R(x.costo), R(x.monto)]);
+    const head = ['Fecha venta', 'Fecha devolución', 'Producto', 'Talle / color', 'Unidades', 'Motivo', 'Orden(es)', '¿A tu cargo?', 'Te costó', 'Volvió'];
+    const rows = det.map(x => {
+      const ls = x.lineas || [];
+      const prod = ls.length ? ls.map(l => (l.titulo || x.titulo || '(sin dato)') + (l.unidades > 1 ? ' x' + l.unidades : '')).join(' / ') : (x.titulo || '(sin dato)');
+      const vari = ls.length ? ls.map(l => l.variante || '—').join(' / ') : '';
+      return [fDia(x.dia), fDia(x.diaVuelta), prod, vari, x.unidades || 1, x.motivo || 'sin reclamo', (x.ordenes || []).join(' '), x.aCargo ? 'Sí' : 'No', R(x.costo), R(x.monto)];
+    });
+    return [head].concat(rows);
+  }
+  // Una fila por producto devuelto (un carrito con 3 productos da 3 filas), con talle y color
+  // en columnas propias: para filtrar o armar una tabla dinamica en Excel.
+  function devLineasAoa(){
+    const dv = (ultimaData && ultimaData.devoluciones) || {}, det = dv.detalle || [], R = x => VendraReports.amount(x);
+    const fDia = s => s ? (s.slice(8, 10) + '/' + s.slice(5, 7) + '/' + s.slice(0, 4)) : '';
+    const head = ['Fecha venta', 'Fecha devolución', 'Orden', 'Producto', 'Talle', 'Talle / color', 'Unidades', 'Volvió', 'Motivo'];
+    const rows = [];
+    for (const x of det) {
+      const ls = (x.lineas && x.lineas.length) ? x.lineas : [{ titulo: x.titulo, variante: null, talle: null, unidades: x.unidades || 1, monto: x.monto, orden: (x.ordenes || [])[0] }];
+      for (const l of ls) rows.push([fDia(x.dia), fDia(x.diaVuelta), String(l.orden || ''), l.titulo || x.titulo || '(sin dato)', l.talle || '', l.variante || '', l.unidades || 1, R(l.monto), x.motivo || 'sin reclamo']);
+    }
     return [head].concat(rows);
   }
   async function exportDevoluciones(fmt){
@@ -3038,7 +3110,10 @@ fbq('init','808972165944885');fbq('track','PageView');
     if (!dv || !(dv.detalle && dv.detalle.length)){ alert('No hay devoluciones con detalle en este período.'); return; }
     const suf = archSuf();
     if (fmt === 'csv'){ dlArchivo('vendra-devoluciones-' + suf + '.csv', aoaACsv(VendraReports.withMetadata(devAoa(),reportContext(),'Detalle disponible de devoluciones; puede ser una muestra del motor.')), 'text/csv;charset=utf-8'); return; }
-    await dlXLSX('vendra-devoluciones-' + suf + '.xlsx', [{ nombre: 'Devoluciones', aoa: VendraReports.withMetadata(devAoa(),reportContext(),'Detalle disponible de devoluciones; no catálogo completo.'), cols: [{ wch: 12 }, { wch: 14 }, { wch: 42 }, { wch: 9 }, { wch: 24 }, { wch: 18 }, { wch: 11 }, { wch: 12 }, { wch: 12 }] }]);
+    await dlXLSX('vendra-devoluciones-' + suf + '.xlsx', [
+      { nombre: 'Devoluciones', aoa: VendraReports.withMetadata(devAoa(),reportContext(),'Detalle disponible de devoluciones; no catálogo completo.'), cols: [{ wch: 12 }, { wch: 14 }, { wch: 42 }, { wch: 30 }, { wch: 9 }, { wch: 24 }, { wch: 18 }, { wch: 11 }, { wch: 12 }, { wch: 12 }] },
+      { nombre: 'Producto y talle', aoa: VendraReports.withMetadata(devLineasAoa(),reportContext(),'Una fila por producto devuelto, con su talle y color.'), cols: [{ wch: 12 }, { wch: 14 }, { wch: 18 }, { wch: 46 }, { wch: 8 }, { wch: 36 }, { wch: 9 }, { wch: 12 }, { wch: 24 }] },
+    ]);
   }
 
   // --- Exportar: cancelaciones del período (una por una) ---
