@@ -1374,7 +1374,7 @@ fbq('init','808972165944885');fbq('track','PageView');
         + ((percepciones > 0 || retencionIIBB > 0)
             ? '<details class="nota-mas"><summary>Ya te adelantaron ' + money(percepciones + retencionIIBB) + '</summary><div class="cont">'
               + '<p style="font-size:12px;color:var(--text-3);margin:0 0 9px;line-height:1.5">Las retenciones y percepciones <b>no son un gasto</b>: son adelantos de estos mismos impuestos, y los descontás en tu declaración. Por eso no se restan de tu ganancia — restarlas sería contarlas dos veces.</p>'
-              + (percepAprox ? '<p style="font-size:12px;color:var(--amber);margin:0 0 9px;line-height:1.5">⏳ <b>Mes en curso:</b> acá son un aproximado. ML te las cobra a fin de mes; ahí quedan exactas. No afectan tu ganancia.</p>' : '')
+              + (percepAprox ? '<p style="font-size:12px;color:var(--amber);margin:0 0 9px;line-height:1.5">⏳ <b>Días sin facturar:</b> las percepciones se calculan venta por venta con la tasa real de tu última factura. ML te las cobra al cerrar el período; ahí quedan exactas. No afectan tu ganancia.</p>' : '')
               + (percepIVA > 0 ? filaCaja('Percepciones de IVA' + aprox, money(percepIVA)) : '')
               + (percepIVA > 0 ? filaCaja('<span style="color:' + (ivaSaldo < 0 ? 'var(--verde-2)' : 'var(--text-2)') + '">' + (ivaSaldo < 0 ? 'Te queda a favor de IVA' : 'Te falta girar de IVA') + '</span>', '<span style="color:' + (ivaSaldo < 0 ? 'var(--verde-2)' : 'var(--text)') + '">' + money(Math.abs(ivaSaldo)) + '</span>', 'margin-bottom:9px') : '')
               + (retencionIIBB > 0 ? filaCaja('Retenciones de IIBB', money(retencionIIBB)) : '')
@@ -1387,7 +1387,8 @@ fbq('init','808972165944885');fbq('track','PageView');
         + '<p>' + (data.fiscal === 'cf' ? 'Como no estás inscripto en IVA' : 'Como monotributista') + ' <b>no discriminás IVA</b>: no se te descuenta IVA de tu ganancia, pero tampoco recuperás el que te cobran — lo absorbés. Por eso tus costos los ves con IVA incluido: eso es lo que de verdad te sale.</p>'
         + fiscalNota
         // Percepciones que NO recupera (9-dic-2026): ya vienen restadas desde el motor, dentro de
-        // impuestos. Salen de la factura de ML, del dia en que se las cobran; nunca un estimado.
+        // impuestos. Lo facturado, repartido por dia de venta; los dias sin facturar, calculados con la
+        // tasa de la ultima factura desde el dia de la venta (10-dic-2026, Diego).
         + ((iibb > 0 || (data.percepNoRecup || 0) > 0)
             ? '<p>De los <b>' + money(facturacion) + '</b> que cobraste, esto no te queda:</p>'
               + '<div style="background:var(--surface-2);border:1px solid var(--line);border-radius:11px;padding:13px 14px;margin-bottom:12px">'
@@ -1400,7 +1401,7 @@ fbq('init','808972165944885');fbq('track','PageView');
             : '')
         + (iibb > 0 ? '' : '<p><b>IIBB:</b> si tributás por régimen general, cargá tu alícuota en Mi cuenta → Situación fiscal para que se descuente. Ahí las percepciones y retenciones de IIBB dejan de restarse, porque las descontás en tu declaración. Si estás en el régimen simplificado de tu provincia, dejala vacía: ahí pagás un monto fijo mensual, no un porcentaje.</p>')
         + ((data.percepNoRecup || 0) > 0
-            ? '<p style="font-size:12px;color:var(--text-3);margin:0">Las percepciones salen de la factura de Mercado Libre y ya están restadas de tu ganancia. Mercado Libre las cobra todas juntas al cerrar cada período de facturación; acá se reparten entre los días de ese período según lo que vendiste cada día, porque son un porcentaje de cada venta.' + (percepAprox ? ' Las de los días que todavía no se facturaron se restan cuando Mercado Libre emite la factura.' : '') + '</p>'
+            ? '<p style="font-size:12px;color:var(--text-3);margin:0">Las percepciones salen de la factura de Mercado Libre y ya están restadas de tu ganancia. Mercado Libre las cobra todas juntas al cerrar cada período de facturación; acá se reparten entre los días de ese período según lo que vendiste cada día, porque son un porcentaje de cada venta.' + ((data.percepNoRecupEst || 0) > 0 ? ' Las de los días que todavía no se facturaron' + (data.percepEstDesde ? ' (desde el ' + data.percepEstDesde.split('-').reverse().slice(0, 2).join('/') + ')' : '') + ' ya se restan desde el día de la venta: se calculan con la tasa real de tu última factura' + (data.percepEstTasa ? ' (IVA ' + String(data.percepEstTasa.iva).replace('.', ',') + ' %, IIBB ' + String(data.percepEstTasa.iibb).replace('.', ',') + ' % de lo vendido)' : '') + ', y cuando Mercado Libre emite la factura se reemplazan solas por el número exacto.' : '') + '</p>'
             : ((percepciones > 0 || retencionIIBB > 0)
                 ? '<p style="font-size:12px;color:var(--amber);margin:0">Las retenciones y percepciones de IIBB que te hacen (' + money(percepciones + retencionIIBB) + ') las descontás en tu declaración de IIBB: por eso no se restan de tu ganancia.</p>'
                 : ''));
